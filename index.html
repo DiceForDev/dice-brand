@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="DICE — No luck, just chance. Independent streetwear label.">
+<title>DICE — No Luck, Just Chance</title>
+<style>
+:root{--ink:#111;--paper:#f7f7f5;--muted:#777;--line:#ddd;--wide:1440px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+button,input,textarea,select{font:inherit}button,a{cursor:pointer}a{color:inherit;text-decoration:none}
+header{height:76px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(22px,6vw,92px);border-bottom:1px solid #eee;position:sticky;top:0;z-index:10}
+.brand{display:flex;align-items:center;width:110px}.brand img{max-width:100%;max-height:52px;object-fit:contain}.nav{display:flex;gap:clamp(18px,4vw,58px);font-size:11px;letter-spacing:.22em}.nav a:hover{opacity:.5}.head-actions{display:flex;gap:20px;font-size:19px}
+.hero{height:min(590px,64vw);min-height:410px;position:relative;background:#090909 center/cover no-repeat;color:white;display:flex;align-items:center}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.08) 80%)}
+.hero-inner{position:relative;width:min(var(--wide),100%);margin:auto;padding:0 clamp(22px,7.2vw,112px)}
+.eyebrow{font-size:11px;letter-spacing:.34em;margin-bottom:34px}
+.hero h1{font-size:clamp(38px,5vw,70px);line-height:1.08;letter-spacing:.18em;font-weight:500;margin:0 0 32px;max-width:660px}
+.hero p{font-size:13px;line-height:1.9;letter-spacing:.08em;color:#ddd;margin:0 0 34px}
+.outline-btn{display:inline-flex;align-items:center;gap:28px;border:1px solid #aaa;padding:15px 24px;color:#fff;font-size:10px;letter-spacing:.22em;transition:.2s;background:transparent}
+.outline-btn:hover{background:#fff;color:#111}
+.hero-meta{position:absolute;right:7%;bottom:38px;font-size:9px;letter-spacing:.18em;color:#bbb}
+.wrap{max-width:var(--wide);margin:auto;padding:64px clamp(22px,6vw,88px)}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:30px}
+.section-head h2{font-size:20px;letter-spacing:.28em;font-weight:500;margin:0}
+.small-link{font-size:10px;letter-spacing:.2em}
+.products{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.product{min-width:0}.product-image{aspect-ratio:1/1.05;background:#e9e9e7;overflow:hidden;position:relative}
+.product-image img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
+.product:hover .product-image img{transform:scale(1.035)}
+.product-info{display:flex;justify-content:space-between;gap:10px;padding-top:13px;font-size:12px;letter-spacing:.04em}.view-switch{display:flex;gap:6px;margin-top:10px}.view-switch button{border:1px solid #bbb;background:transparent;padding:5px 8px;font-size:9px;letter-spacing:.12em;color:#555}.view-switch button.active{background:#111;color:#fff;border-color:#111}.admin-image-previews{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}.admin-image-previews img{width:48px;height:58px;object-fit:cover;background:#eee;border:1px solid #ddd}
+.product-info p{margin:0 0 7px}.price{font-size:11px;color:#666}
+.product-edit{border:0;background:none;font-size:19px}
+.statement{background:#111;color:#fff;text-align:center;padding:88px 20px}
+.statement .quote{font-size:clamp(25px,4vw,48px);letter-spacing:.2em;font-weight:400;margin:0 0 18px}
+.statement p{font-size:10px;letter-spacing:.28em;color:#aaa;margin:0}
+.about{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+.about h2{font-size:24px;letter-spacing:.2em;font-weight:500}
+.about p{font-size:13px;line-height:2;color:#555;max-width:480px}
+.about-mark{font-size:clamp(44px,8vw,100px);letter-spacing:.18em;font-weight:700;text-align:center}
+footer{background:#111;color:#fff;padding:34px clamp(22px,6vw,88px);display:flex;justify-content:space-between;gap:20px;font-size:9px;letter-spacing:.18em}
+#adminToggle{position:fixed;right:18px;bottom:18px;z-index:20;border:1px solid #aaa;background:#111;color:white;padding:13px 17px;font-size:10px;letter-spacing:.12em}
+#loginPanel{display:none;position:fixed;z-index:40;inset:0;background:rgba(0,0,0,.72);align-items:center;justify-content:center;padding:20px}
+.login-box{background:#fff;color:#111;width:min(420px,100%);padding:32px}.login-box h2{font-size:16px;letter-spacing:.2em;margin:0 0 8px}.login-box p{font-size:11px;color:#777;line-height:1.7;margin:0 0 24px}.login-box input{width:100%;padding:13px;border:1px solid #ccc;margin:8px 0 14px}.login-actions{display:flex;gap:8px}.login-error{font-size:11px;color:#b00020;min-height:16px;margin-bottom:10px}
+#adminPanel{display:none;position:fixed;z-index:30;inset:0;background:rgba(0,0,0,.6);overflow:auto;padding:24px}
+.admin-box{max-width:920px;margin:30px auto;background:#fff;padding:28px;color:#111}
+.admin-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ddd;padding-bottom:15px;margin-bottom:20px}
+.admin-top h2{font-size:16px;letter-spacing:.16em;margin:0}.close{border:0;background:none;font-size:24px}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.field{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.field label{font-size:10px;letter-spacing:.12em;color:#555}.field input,.field textarea{border:1px solid #ccc;padding:11px;background:#fff;color:#111;width:100%}.field textarea{min-height:75px;resize:vertical}
+.admin-actions{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0}.admin-btn{border:1px solid #111;background:#111;color:white;padding:11px 15px;font-size:10px;letter-spacing:.1em}.admin-btn.light{background:white;color:#111}
+.admin-products{border-top:1px solid #ddd;margin-top:20px}.admin-product{display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #eee;font-size:12px}.admin-product img{width:54px;height:54px;object-fit:cover;background:#eee}
+.hint{font-size:11px;line-height:1.7;color:#777}
+@media(max-width:760px){header{height:64px}.brand{width:82px}.nav{gap:12px;font-size:8px}.head-actions{gap:10px}.hero{min-height:480px;height:68vh}.hero h1{font-size:39px}.products{grid-template-columns:repeat(2,1fr);gap:22px 12px}.wrap{padding-top:46px;padding-bottom:46px}.about{grid-template-columns:1fr;gap:20px}.about-mark{order:-1}footer{flex-direction:column}.admin-grid{grid-template-columns:1fr}}
+@media(max-width:440px){.nav a:nth-child(3),.nav a:nth-child(4){display:none}.head-actions{font-size:16px}.hero h1{font-size:34px}.hero-meta{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#" aria-label="DICE home"><img id="logo" src="assets/dice-logo.png" alt="DICE logo"></a>
+  <nav class="nav"><a href="#collection">SHOP</a><a href="#collection">COLLECTION</a><a href="#lookbook">LOOKBOOK</a><a href="#about">ABOUT</a></nav>
+  <div class="head-actions"><span aria-label="Search">⌕</span><span aria-label="Account">♙</span><span aria-label="Bag">♧</span></div>
+</header>
+<section class="hero" id="lookbook">
+  <div class="hero-inner">
+    <div class="eyebrow" id="heroEyebrow">D I C E</div>
+    <h1 id="heroTitle">NO LUCK,<br>JUST CHANCE</h1>
+    <p id="heroCopy">A streetwear brand by Dice.<br>Based on chance, not luck.</p>
+    <a class="outline-btn" href="#collection">SHOP NOW <span>→</span></a>
+  </div>
+  <div class="hero-meta">37.5665° N&nbsp;&nbsp; 126.9780° E</div>
+</section>
+<main>
+<section class="wrap" id="collection">
+  <div class="section-head"><h2>COLLECTION</h2><a class="small-link" href="#collection">VIEW ALL&nbsp;&nbsp; →</a></div>
+  <div class="products" id="products"></div>
+</section>
+<section class="statement"><p class="quote">NO LUCK, JUST CHANCE.</p><p>MAKE YOUR OWN ODDS — DICE SEOUL</p></section>
+<section class="wrap about" id="about">
+  <div><h2 id="aboutTitle">A DIFFERENT ROLL.<br>A DIFFERENT STORY.</h2><p id="aboutCopy">DICE is an independent streetwear label built around individuality, experimentation, and the unexpected. No luck. Just chance.</p></div>
+  <div class="about-mark">DICE<span style="display:block;font-size:10px;letter-spacing:.35em;margin-top:10px">SEOUL · EST. 2026</span></div>
+</section>
+</main>
+<footer><span>© 2026 DICE. ALL RIGHTS RESERVED.</span><span>INSTAGRAM&nbsp;&nbsp; CONTACT&nbsp;&nbsp; SHIPPING & RETURNS</span></footer>
+
+<button id="adminToggle" onclick="showLogin()">ADMIN LOGIN ↗</button>
+<div id="loginPanel" onclick="if(event.target===this)hideLogin()">
+ <form class="login-box" onsubmit="event.preventDefault();loginAdmin()">
+  <h2>DICE ADMIN</h2><p>관리자 계정으로 로그인하세요.</p>
+  <label for="adminPassword" style="font-size:10px;letter-spacing:.12em">PASSWORD</label>
+  <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password" required>
+  <div class="login-error" id="loginError"></div>
+  <div class="login-actions"><button class="admin-btn" type="submit">LOGIN</button><button class="admin-btn light" type="button" onclick="hideLogin()">CANCEL</button></div>
+ </form>
+</div>
+<div id="adminPanel">
+ <div class="admin-box">
+  <div class="admin-top"><h2>DICE — STORE EDITOR</h2><div><button class="admin-btn light" onclick="logoutAdmin()">LOG OUT</button> <button class="close" onclick="closeAdmin()">×</button></div></div>
+  <p class="hint">이 편집기는 현재 브라우저에 변경사항을 저장합니다. 상품·문구·이미지를 바꾼 뒤 저장하세요. 실제 고객에게 공개하려면 완성된 사이트를 웹 호스팅에 배포해야 합니다.</p>
+  <div class="admin-grid">
+   <div>
+    <div class="field"><label>BRAND LOGO (PNG 권장)</label><input type="file" accept="image/*" onchange="uploadLogo(event)"></div>
+    <div class="field"><label>HERO IMAGE</label><input type="file" accept="image/*" onchange="uploadHero(event)"></div>
+    <div class="field"><label>HERO TITLE</label><textarea id="editHeroTitle"></textarea></div>
+    <div class="field"><label>HERO DESCRIPTION</label><textarea id="editHeroCopy"></textarea></div>
+    <div class="field"><label>ABOUT TEXT</label><textarea id="editAbout"></textarea></div>
+   </div>
+   <div>
+    <div class="field"><label>PRODUCT NAME</label><input id="newName" placeholder="예: Dice Hoodie"></div>
+    <div class="field"><label>PRICE (₩)</label><input id="newPrice" placeholder="89000" type="number"></div>
+    <div class="field"><label>FRONT VIEW — 앞면 이미지 (최대 2장)</label><input id="newFrontImages" type="file" accept="image/*" multiple><span class="hint">앞면 사진을 1~2장 선택하세요.</span></div>
+    <div class="field"><label>BACK VIEW — 뒷면 이미지 (최대 2장)</label><input id="newBackImages" type="file" accept="image/*" multiple><span class="hint">뒷면 사진은 선택 사항이며, 최대 2장까지 추가할 수 있어요.</span></div>
+    <div class="admin-actions"><button class="admin-btn" onclick="addProduct()">ADD PRODUCT +</button><button class="admin-btn light" onclick="saveAll()">SAVE CHANGES</button></div>
+    <div class="admin-actions"><button class="admin-btn light" onclick="exportData()">EXPORT BACKUP</button><label class="admin-btn light" style="cursor:pointer">IMPORT BACKUP<input type="file" accept="application/json" style="display:none" onchange="importData(event)"></label></div>
+   </div>
+  </div>
+  <div class="admin-products" id="adminProducts"></div>
+ </div>
+</div>
+<script>
+const defaultData = {
+ logo:"assets/dice-logo.png", hero:"assets/hero-editorial.jpg",
+ title:"NO LUCK,<br>JUST CHANCE", copy:"A streetwear brand by Dice.\\nBased on chance, not luck.",
+ about:"DICE is an independent streetwear label built around individuality, experimentation, and the unexpected. No luck. Just chance.",
+ products:[
+  {name:"No Luck Hoodie",price:89000,image:"assets/product-1.jpg",frontImages:["assets/product-1.jpg"],backImages:[]},
+  {name:"Dice Zip-Up",price:92000,image:"assets/product-2.jpg",frontImages:["assets/product-2.jpg"],backImages:[]},
+  {name:"Dice Tee",price:49000,image:"assets/product-3.jpg",frontImages:["assets/product-3.jpg"],backImages:[]},
+  {name:"Dice Beanie",price:29000,image:"assets/product-4.jpg",frontImages:["assets/product-4.jpg"],backImages:[]}
+ ]
+};
+let data;
+try{data=JSON.parse(localStorage.getItem("diceStoreData"))||structuredClone(defaultData)}catch(e){data=structuredClone(defaultData)}
+function render(){
+ document.getElementById("logo").src=data.logo;
+ document.querySelector(".hero").style.backgroundImage=`url("${data.hero}")`;
+ document.getElementById("heroTitle").innerHTML=data.title;
+ document.getElementById("heroCopy").innerHTML=data.copy.replaceAll("\\n","<br>");
+ document.getElementById("aboutCopy").textContent=data.about;
+ data.products.forEach(p=>{if(!p.frontImages||!p.frontImages.length)p.frontImages=[p.image].filter(Boolean);if(!p.backImages)p.backImages=[];if(!p.image)p.image=p.frontImages[0]||p.backImages[0]||""});
+ document.getElementById("products").innerHTML=data.products.map((p,i)=>{const front=p.frontImages||[p.image];const back=p.backImages||[];const first=front[0]||p.image||back[0]||"";return `<article class="product"><div class="product-image"><img id="productImage${i}" src="${first}" alt="${esc(p.name)}"></div><div class="product-info"><div><p>${esc(p.name)}</p><span class="price">₩${Number(p.price).toLocaleString("ko-KR")}</span></div><button class="product-edit" title="Wishlist">♡</button></div>${back.length?`<div class="view-switch"><button class="active" id="frontBtn${i}" onclick="showProductView(${i},'front',0)">FRONT</button><button id="backBtn${i}" onclick="showProductView(${i},'back',0)">BACK</button></div>`:""}</article>`}).join("");
+ renderAdminProducts();
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+// DEMO LOGIN ONLY: change this password before testing. A client-side password is not secure for a public production store.
+const ADMIN_PASSWORD = "DICE2026!";
+let adminLoggedIn = false;
+function showLogin(){document.getElementById("loginPanel").style.display="flex";document.getElementById("adminPassword").value="";document.getElementById("loginError").textContent="";setTimeout(()=>document.getElementById("adminPassword").focus(),50)}
+function hideLogin(){document.getElementById("loginPanel").style.display="none"}
+function loginAdmin(){const value=document.getElementById("adminPassword").value;if(value!==ADMIN_PASSWORD){document.getElementById("loginError").textContent="비밀번호가 올바르지 않습니다.";return}adminLoggedIn=true;hideLogin();document.getElementById("adminToggle").style.display="none";openAdmin()}
+function logoutAdmin(){adminLoggedIn=false;closeAdmin();document.getElementById("adminToggle").style.display="block"}
+function openAdmin(){if(!adminLoggedIn){showLogin();return}document.getElementById("adminPanel").style.display="block";document.getElementById("editHeroTitle").value=data.title.replaceAll("<br>","\n");document.getElementById("editHeroCopy").value=data.copy.replaceAll("<br>","\n");document.getElementById("editAbout").value=data.about;renderAdminProducts()}
+function closeAdmin(){document.getElementById("adminPanel").style.display="none"}
+function saveAll(){
+ data.title=document.getElementById("editHeroTitle").value.trim().replaceAll("\n","<br>");
+ data.copy=document.getElementById("editHeroCopy").value.trim();
+ data.about=document.getElementById("editAbout").value.trim();
+ persist();render();alert("저장했어요. 이 브라우저에 변경사항이 보관됩니다.")
+}
+function persist(){localStorage.setItem("diceStoreData",JSON.stringify(data))}
+function fileAsData(file,cb){if(!file)return;const r=new FileReader();r.onload=()=>{cb(r.result);persist();render()};r.readAsDataURL(file)}
+function uploadLogo(e){fileAsData(e.target.files[0],v=>data.logo=v)}
+function uploadHero(e){fileAsData(e.target.files[0],v=>data.hero=v)}
+function readImageFiles(files){
+ const chosen=Array.from(files||[]).slice(0,2);
+ return Promise.all(chosen.map(file=>new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);
+ })));
+}
+async function addProduct(){
+ const name=document.getElementById("newName").value.trim(),price=document.getElementById("newPrice").value;
+ const frontFiles=document.getElementById("newFrontImages").files,backFiles=document.getElementById("newBackImages").files;
+ if(!name||!price||!frontFiles.length){alert("상품명, 가격, 앞면 이미지를 최소 1장 입력해주세요.");return}
+ if(frontFiles.length>2||backFiles.length>2){alert("앞면과 뒷면 이미지는 각각 최대 2장까지 등록할 수 있어요.");return}
+ try{
+  const frontImages=await readImageFiles(frontFiles),backImages=await readImageFiles(backFiles);
+  data.products.push({name,price:Number(price),image:frontImages[0],frontImages,backImages});
+  persist();render();
+  document.getElementById("newName").value="";document.getElementById("newPrice").value="";
+  document.getElementById("newFrontImages").value="";document.getElementById("newBackImages").value="";
+ }catch(e){alert("이미지를 읽지 못했습니다. 다시 시도해주세요.")}
+}
+function showProductView(index,side,imageIndex=0){
+ const p=data.products[index];const images=side==="back"?(p.backImages||[]):(p.frontImages||[p.image]);
+ if(!images.length)return;
+ document.getElementById("productImage"+index).src=images[imageIndex]||images[0];
+ const front=document.getElementById("frontBtn"+index),back=document.getElementById("backBtn"+index);
+ if(front)front.classList.toggle("active",side==="front");if(back)back.classList.toggle("active",side==="back");
+}
+function renderAdminProducts(){
+ const el=document.getElementById("adminProducts");if(!el)return;
+ el.innerHTML=data.products.map((p,i)=>{const fronts=p.frontImages||[p.image];const backs=p.backImages||[];return `<div class="admin-product"><div><img src="${fronts[0]||p.image}" alt="앞면"></div><div><strong>${esc(p.name)}</strong><br><span>₩${Number(p.price).toLocaleString("ko-KR")}</span><div class="admin-image-previews">${fronts.map(src=>`<img src="${src}" title="앞면">`).join("")}${backs.map(src=>`<img src="${src}" title="뒷면">`).join("")}</div><span class="hint">앞면 ${fronts.length}장 · 뒷면 ${backs.length}장</span></div><div><button class="admin-btn light" onclick="editProduct(${i})">EDIT</button> <button class="admin-btn light" onclick="deleteProduct(${i})">DELETE</button></div></div>`}).join("")||"<p class='hint'>등록된 상품이 없습니다.</p>"
+}
+function editProduct(i){
+ const p=data.products[i],name=prompt("상품명",p.name);if(name===null)return;
+ const price=prompt("가격 (숫자만)",p.price);if(price===null)return;
+ p.name=name;p.price=Number(price)||0;persist();render()
+}
+function deleteProduct(i){if(confirm("이 상품을 삭제할까요?")){data.products.splice(i,1);persist();render()}}
+function exportData(){
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="dice-store-backup.json";a.click();URL.revokeObjectURL(a.href)
+}
+function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{data=JSON.parse(r.result);data.products=(data.products||[]).map(p=>({...p,frontImages:p.frontImages||[p.image].filter(Boolean),backImages:p.backImages||[]}));persist();render();alert("백업을 불러왔어요.")}catch(err){alert("올바른 백업 파일이 아닙니다.")}};r.readAsText(f)}
+render();
+</script>
+</body>
+</html>
