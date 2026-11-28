@@ -155,17 +155,57 @@ function saveAll(){
  data.title=document.getElementById("editHeroTitle").value.trim().replaceAll("\n","<br>");
  data.copy=document.getElementById("editHeroCopy").value.trim();
  data.about=document.getElementById("editAbout").value.trim();
- persist();render();alert("저장했어요. 이 브라우저에 변경사항이 보관됩니다.")
+ if(persist()){render();alert("저장했어요. 이 브라우저에 변경사항이 보관됩니다.")}
 }
-function persist(){localStorage.setItem("diceStoreData",JSON.stringify(data))}
-function fileAsData(file,cb){if(!file)return;const r=new FileReader();r.onload=()=>{cb(r.result);persist();render()};r.readAsDataURL(file)}
-function uploadLogo(e){fileAsData(e.target.files[0],v=>data.logo=v)}
-function uploadHero(e){fileAsData(e.target.files[0],v=>data.hero=v)}
-function readImageFiles(files){
+function persist(){
+ try{localStorage.setItem("diceStoreData",JSON.stringify(data));return true}
+ catch(err){
+  if(err && (err.name==="QuotaExceededError" || err.name==="NS_ERROR_DOM_QUOTA_REACHED")){
+   alert("브라우저 저장 공간이 부족합니다. 이미지 용량을 줄이거나 기존 상품 이미지를 정리한 뒤 다시 시도해주세요.");
+  }else{alert("저장 중 오류가 발생했습니다: "+(err?.message||err));}
+  return false;
+ }
+}
+// Resize uploaded images before storing them as data URLs. PNG transparency is preserved.
+async function compressImageFile(file,maxSide=1400){
+ if(!file || !file.type?.startsWith("image/")) throw new Error("이미지 파일을 선택해주세요.");
+ let bitmap=null,canvas=null;
+ try{
+  if("createImageBitmap" in window){
+   try{bitmap=await createImageBitmap(file)}catch(_e){}
+  }
+  let width,height,draw;
+  if(bitmap){width=bitmap.width;height=bitmap.height;draw=ctx=>ctx.drawImage(bitmap,0,0,width,height)}
+  else{
+   const source=await new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("이미지 파일을 해석할 수 없습니다."))};
+    img.src=url;
+   });
+   width=source.naturalWidth;height=source.naturalHeight;draw=ctx=>ctx.drawImage(source,0,0,width,height);
+  }
+  if(!width||!height) throw new Error("이미지 크기를 확인할 수 없습니다.");
+  const scale=Math.min(1,maxSide/Math.max(width,height));
+  canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("이미지 변환 기능을 사용할 수 없습니다.");
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";draw(ctx);
+  const outputType=(file.type==="image/png" || file.type==="image/webp")?"image/webp":"image/jpeg";
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("이미지 압축에 실패했습니다.")),outputType,0.82));
+  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("압축된 이미지를 읽지 못했습니다."));reader.readAsDataURL(blob)});
+ }finally{if(bitmap)bitmap.close();if(canvas){canvas.width=1;canvas.height=1}}
+}
+async function fileAsData(file,cb,input){
+ if(!file)return;
+ try{const value=await compressImageFile(file,1400);cb(value);if(persist())render();}
+ catch(err){alert(err?.message||"이미지를 처리하지 못했습니다. 다른 이미지로 다시 시도해주세요.");}
+ finally{if(input)input.value=""}
+}
+function uploadLogo(e){fileAsData(e.target.files[0],v=>data.logo=v,e.target)}
+function uploadHero(e){fileAsData(e.target.files[0],v=>data.hero=v,e.target)}
+async function readImageFiles(files){
  const chosen=Array.from(files||[]).slice(0,2);
- return Promise.all(chosen.map(file=>new Promise((resolve,reject)=>{
-  const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);
- })));
+ return Promise.all(chosen.map(file=>compressImageFile(file,1400)));
 }
 async function addProduct(){
  const name=document.getElementById("newName").value.trim(),price=document.getElementById("newPrice").value;
@@ -175,10 +215,10 @@ async function addProduct(){
  try{
   const frontImages=await readImageFiles(frontFiles),backImages=await readImageFiles(backFiles);
   data.products.push({name,price:Number(price),image:frontImages[0],frontImages,backImages});
-  persist();render();
+  if(!persist()){data.products.pop();return}render();
   document.getElementById("newName").value="";document.getElementById("newPrice").value="";
   document.getElementById("newFrontImages").value="";document.getElementById("newBackImages").value="";
- }catch(e){alert("이미지를 읽지 못했습니다. 다시 시도해주세요.")}
+ }catch(e){alert(e?.message||"이미지를 처리하지 못했습니다. 파일 형식이나 크기를 확인해주세요.")}
 }
 function showProductView(index,side,imageIndex=0){
  const p=data.products[index];const images=side==="back"?(p.backImages||[]):(p.frontImages||[p.image]);
