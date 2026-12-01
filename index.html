@@ -83,7 +83,7 @@ footer{background:#111;color:#fff;padding:34px clamp(22px,6vw,88px);display:flex
 </main>
 <footer><span>© 2026 DICE. ALL RIGHTS RESERVED.</span><span>INSTAGRAM&nbsp;&nbsp; CONTACT&nbsp;&nbsp; SHIPPING & RETURNS</span></footer>
 
-<button id="adminToggle" onclick="showLogin()">ADMIN LOGIN ↗</button>
+<button id="adminToggle" onclick="adminButtonClick()">ADMIN LOGIN ↗</button>
 <div id="loginPanel" onclick="if(event.target===this)hideLogin()">
  <form class="login-box" onsubmit="event.preventDefault();loginAdmin()">
   <h2>DICE ADMIN</h2><p>관리자 계정으로 로그인하세요.</p>
@@ -215,6 +215,12 @@ function render(){
  }).join("");
  renderAdminProducts();
 }
+function updateAdminToggle(){
+ const btn=document.getElementById("adminToggle");
+ btn.style.display="block";
+ btn.textContent=adminLoggedIn?"EDIT STORE ↗":"ADMIN LOGIN ↗";
+}
+function adminButtonClick(){if(adminLoggedIn)openAdmin();else showLogin();}
 function showLogin(){document.getElementById("loginPanel").style.display="flex";document.getElementById("adminEmail").value="";document.getElementById("adminPassword").value="";document.getElementById("loginError").textContent="";setTimeout(()=>document.getElementById("adminEmail").focus(),50)}
 function hideLogin(){document.getElementById("loginPanel").style.display="none"}
 async function loginAdmin(){
@@ -227,9 +233,9 @@ async function loginAdmin(){
  try{await loadCloudData({migrateIfEmpty:true});openAdmin();}
  catch(err){await sb.auth.signOut();adminLoggedIn=false;document.getElementById("adminToggle").style.display="block";showLogin();errorBox.textContent="데이터를 불러오지 못했습니다: "+(err.message||err);}
 }
-async function logoutAdmin(){await sb.auth.signOut();adminLoggedIn=false;closeAdmin();document.getElementById("adminToggle").style.display="block";}
-function openAdmin(){if(!adminLoggedIn){showLogin();return;}document.getElementById("adminPanel").style.display="block";document.getElementById("editHeroTitle").value=String(data.title||"").replaceAll("<br>","\n");document.getElementById("editHeroCopy").value=String(data.copy||"").replaceAll("<br>","\n").replaceAll("\\n","\n");document.getElementById("editAbout").value=data.about||"";renderAdminProducts();}
-function closeAdmin(){document.getElementById("adminPanel").style.display="none";}
+async function logoutAdmin(){await sb.auth.signOut();adminLoggedIn=false;closeAdmin();updateAdminToggle();}
+function openAdmin(){if(!adminLoggedIn){showLogin();return;}document.getElementById("adminPanel").style.display="block";document.getElementById("adminToggle").style.display="none";document.getElementById("editHeroTitle").value=String(data.title||"").replaceAll("<br>","\\n");document.getElementById("editHeroCopy").value=String(data.copy||"").replaceAll("<br>","\\n").replaceAll("\\\\n","\\n");document.getElementById("editAbout").value=data.about||"";renderAdminProducts();}
+function closeAdmin(){document.getElementById("adminPanel").style.display="none";updateAdminToggle();}
 function assertAdmin(){if(!adminLoggedIn)throw new Error("관리자 로그인이 필요합니다.");}
 function safeFileName(name){return String(name||"image").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"-").slice(-80)||"image";}
 async function uploadBlob(blob,originalName,folder){
@@ -314,14 +320,17 @@ async function initStore(){
  try{
   const {data:sessionData}=await sb.auth.getSession();
   const user=sessionData?.session?.user;
-  if(user?.id===ADMIN_UID){adminLoggedIn=true;document.getElementById("adminToggle").style.display="none";}
-  else if(user){await sb.auth.signOut();}
+  if(user?.id===ADMIN_UID){adminLoggedIn=true;updateAdminToggle();}
+  else if(user){await sb.auth.signOut();adminLoggedIn=false;updateAdminToggle();}
+  else {adminLoggedIn=false;updateAdminToggle();}
   await loadCloudData({migrateIfEmpty:user?.id===ADMIN_UID});
  }catch(err){console.error(err);data=structuredClone(defaultData);render();}
 }
 sb.auth.onAuthStateChange((_event,session)=>{
  const user=session?.user;
- if(user && user.id!==ADMIN_UID){sb.auth.signOut();adminLoggedIn=false;document.getElementById("adminToggle").style.display="block";}
+ if(user && user.id!==ADMIN_UID){sb.auth.signOut();adminLoggedIn=false;updateAdminToggle();return;}
+ if(user?.id===ADMIN_UID){adminLoggedIn=true;updateAdminToggle();return;}
+ if(!user){adminLoggedIn=false;updateAdminToggle();}
 });
 initStore();
 </script>
