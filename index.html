@@ -57,7 +57,7 @@ footer{background:#111;color:#fff;padding:34px clamp(22px,6vw,88px);display:flex
 </head>
 <body>
 <header>
-  <a class="brand" href="#" aria-label="DICE home"><img id="logo" src="assets/dice-logo.png" alt="DICE logo"></a>
+  <a class="brand" href="#" aria-label="DICE home"><img id="logo" src="dice-logo.png" alt="DICE logo"></a>
   <nav class="nav"><a href="#collection">SHOP</a><a href="#collection">COLLECTION</a><a href="#lookbook">LOOKBOOK</a><a href="#about">ABOUT</a></nav>
   <div class="head-actions"><span aria-label="Search">⌕</span><span aria-label="Account">♙</span><span aria-label="Bag">♧</span></div>
 </header>
@@ -87,6 +87,8 @@ footer{background:#111;color:#fff;padding:34px clamp(22px,6vw,88px);display:flex
 <div id="loginPanel" onclick="if(event.target===this)hideLogin()">
  <form class="login-box" onsubmit="event.preventDefault();loginAdmin()">
   <h2>DICE ADMIN</h2><p>관리자 계정으로 로그인하세요.</p>
+  <label for="adminEmail" style="font-size:10px;letter-spacing:.12em">EMAIL</label>
+  <input id="adminEmail" type="email" autocomplete="username" placeholder="Admin email" required>
   <label for="adminPassword" style="font-size:10px;letter-spacing:.12em">PASSWORD</label>
   <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password" required>
   <div class="login-error" id="loginError"></div>
@@ -96,7 +98,7 @@ footer{background:#111;color:#fff;padding:34px clamp(22px,6vw,88px);display:flex
 <div id="adminPanel">
  <div class="admin-box">
   <div class="admin-top"><h2>DICE — STORE EDITOR</h2><div><button class="admin-btn light" onclick="logoutAdmin()">LOG OUT</button> <button class="close" onclick="closeAdmin()">×</button></div></div>
-  <p class="hint">이 편집기는 현재 브라우저에 변경사항을 저장합니다. 상품·문구·이미지를 바꾼 뒤 저장하세요. 실제 고객에게 공개하려면 완성된 사이트를 웹 호스팅에 배포해야 합니다.</p>
+  <p class="hint">상품과 이미지는 공용 스토리지에 저장되어 모든 방문자에게 동일하게 표시됩니다. 브랜드 문구와 메인 이미지는 SAVE CHANGES를 눌러 저장하세요.</p>
   <div class="admin-grid">
    <div>
     <div class="field"><label>BRAND LOGO (PNG 권장)</label><input type="file" accept="image/*" onchange="uploadLogo(event)"></div>
@@ -117,131 +119,197 @@ footer{background:#111;color:#fff;padding:34px clamp(22px,6vw,88px);display:flex
   <div class="admin-products" id="adminProducts"></div>
  </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// DICE STORE — Supabase shared store configuration.
+const SUPABASE_URL = "https://zeadxbnhmioibxjqiaxl.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_h-Zt8v4ZlKMDgUdY9h3YEw_4FkLbJRx";
+const ADMIN_UID = "83eefbf7-d6a5-4eb2-ac41-3a2282249c31";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const STORAGE_BUCKET = "product-images";
+
 const defaultData = {
- logo:"assets/dice-logo.png", hero:"assets/hero-editorial.jpg",
+ logo:"dice-logo.png", hero:"hero-editorial.jpg",
  title:"NO LUCK,<br>JUST CHANCE", copy:"A streetwear brand by Dice.\\nBased on chance, not luck.",
  about:"DICE is an independent streetwear label built around individuality, experimentation, and the unexpected. No luck. Just chance.",
  products:[
-  {name:"No Luck Hoodie",price:89000,image:"assets/product-1.jpg",frontImages:["assets/product-1.jpg"],backImages:[]},
-  {name:"Dice Zip-Up",price:92000,image:"assets/product-2.jpg",frontImages:["assets/product-2.jpg"],backImages:[]},
-  {name:"Dice Tee",price:49000,image:"assets/product-3.jpg",frontImages:["assets/product-3.jpg"],backImages:[]},
-  {name:"Dice Beanie",price:29000,image:"assets/product-4.jpg",frontImages:["assets/product-4.jpg"],backImages:[]}
+  {name:"No Luck Hoodie",price:89000,image:"product-1.jpg",frontImages:["product-1.jpg"],backImages:[]},
+  {name:"Dice Zip-Up",price:92000,image:"product-2.jpg",frontImages:["product-2.jpg"],backImages:[]},
+  {name:"Dice Tee",price:49000,image:"product-3.jpg",frontImages:["product-3.jpg"],backImages:[]},
+  {name:"Dice Beanie",price:29000,image:"product-4.jpg",frontImages:["product-4.jpg"],backImages:[]}
  ]
 };
-let data;
-try{data=JSON.parse(localStorage.getItem("diceStoreData"))||structuredClone(defaultData)}catch(e){data=structuredClone(defaultData)}
+let data = structuredClone(defaultData);
+let adminLoggedIn = false;
+let brandUploadStatus = {logo:null, hero:null};
+
+function esc(s){return String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function cachedData(){try{return JSON.parse(localStorage.getItem("diceStoreData"))||null}catch(_e){return null}}
+function saveBrandCache(){
+ try{localStorage.setItem("diceStoreData",JSON.stringify({...data,products:[]}));}catch(_e){/* Cloud is the source of truth. */}
+}
+function toProduct(row){
+ const front=Array.isArray(row.front_images)?row.front_images:[];
+ const back=Array.isArray(row.back_images)?row.back_images:[];
+ return {id:row.id,name:row.name,price:Number(row.price)||0,description:row.description||"",frontImages:front,backImages:back,image:front[0]||back[0]||"",sort_order:row.sort_order||0};
+}
+async function loadCloudData({migrateIfEmpty=false}={}){
+ const [productsResult,settingsResult]=await Promise.all([
+  sb.from("products").select("id,name,price,description,front_images,back_images,sort_order,created_at").order("sort_order",{ascending:true}).order("created_at",{ascending:true}),
+  sb.from("store_settings").select("id,logo_url,hero_url,hero_title,hero_copy,about_text").eq("id","main").maybeSingle()
+ ]);
+ if(productsResult.error) throw productsResult.error;
+ let rows=productsResult.data||[];
+ if(!rows.length && migrateIfEmpty){
+  const old=cachedData();
+  const source=(old?.products?.length?old.products:defaultData.products);
+  const migrated=[];
+  for(let i=0;i<source.length;i++){
+   const p=source[i];
+   const fronts=await migrateImages(p.frontImages||[p.image].filter(Boolean),`migration/${i}/front`);
+   const backs=await migrateImages(p.backImages||[],`migration/${i}/back`);
+   migrated.push({name:p.name||`DICE Product ${i+1}`,price:Number(p.price)||0,description:p.description||"",front_images:fronts,back_images:backs,sort_order:i});
+  }
+  if(migrated.length){
+   const inserted=await sb.from("products").insert(migrated).select("id,name,price,description,front_images,back_images,sort_order,created_at");
+   if(inserted.error) throw inserted.error;
+   rows=inserted.data||[];
+  }
+ }
+ data.products=rows.map(toProduct);
+ const cached=cachedData();
+ if(cached){data.logo=cached.logo||data.logo;data.hero=cached.hero||data.hero;data.title=cached.title||data.title;data.copy=cached.copy||data.copy;data.about=cached.about||data.about;}
+ if(settingsResult.error){
+  if(settingsResult.error.code!=="42P01" && !String(settingsResult.error.message||"").toLowerCase().includes("store_settings")) throw settingsResult.error;
+ }else if(settingsResult.data){
+  const st=settingsResult.data;
+  data.logo=st.logo_url||data.logo;data.hero=st.hero_url||data.hero;
+  data.title=st.hero_title||data.title;data.copy=st.hero_copy||data.copy;data.about=st.about_text||data.about;
+ }
+ render();
+}
 function render(){
- document.getElementById("logo").src=data.logo;
- document.querySelector(".hero").style.backgroundImage=`url("${data.hero}")`;
- document.getElementById("heroTitle").innerHTML=data.title;
- document.getElementById("heroCopy").innerHTML=data.copy.replaceAll("\\n","<br>");
- document.getElementById("aboutCopy").textContent=data.about;
- data.products.forEach(p=>{if(!p.frontImages||!p.frontImages.length)p.frontImages=[p.image].filter(Boolean);if(!p.backImages)p.backImages=[];if(!p.image)p.image=p.frontImages[0]||p.backImages[0]||""});
- document.getElementById("products").innerHTML=data.products.map((p,i)=>{const front=p.frontImages||[p.image];const back=p.backImages||[];const first=front[0]||p.image||back[0]||"";return `<article class="product"><div class="product-image"><img id="productImage${i}" src="${first}" alt="${esc(p.name)}"></div><div class="product-info"><div><p>${esc(p.name)}</p><span class="price">₩${Number(p.price).toLocaleString("ko-KR")}</span></div><button class="product-edit" title="Wishlist">♡</button></div>${back.length?`<div class="view-switch"><button class="active" id="frontBtn${i}" onclick="showProductView(${i},'front',0)">FRONT</button><button id="backBtn${i}" onclick="showProductView(${i},'back',0)">BACK</button></div>`:""}</article>`}).join("");
+ document.getElementById("logo").src=data.logo||"dice-logo.png";
+ document.querySelector(".hero").style.backgroundImage=`url("${String(data.hero||"hero-editorial.jpg").replaceAll('"','%22')}")`;
+ document.getElementById("heroTitle").innerHTML=data.title||defaultData.title;
+ document.getElementById("heroCopy").innerHTML=String(data.copy||"").replaceAll("\\n","<br>").replaceAll("\n","<br>");
+ document.getElementById("aboutCopy").textContent=data.about||"";
+ document.getElementById("products").innerHTML=(data.products||[]).map((p,i)=>{
+  const front=p.frontImages||[p.image].filter(Boolean),back=p.backImages||[];
+  const first=front[0]||p.image||back[0]||"";
+  return `<article class="product"><div class="product-image"><img id="productImage${i}" src="${esc(first)}" alt="${esc(p.name)}"></div><div class="product-info"><div><p>${esc(p.name)}</p><span class="price">₩${Number(p.price).toLocaleString("ko-KR")}</span></div><button class="product-edit" title="Wishlist">♡</button></div>${back.length?`<div class="view-switch"><button class="active" id="frontBtn${i}" onclick="showProductView(${i},'front',0)">FRONT</button><button id="backBtn${i}" onclick="showProductView(${i},'back',0)">BACK</button></div>`:""}</article>`;
+ }).join("");
  renderAdminProducts();
 }
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-// DEMO LOGIN ONLY: change this password before testing. A client-side password is not secure for a public production store.
-const ADMIN_PASSWORD = "DICE2026!";
-let adminLoggedIn = false;
-function showLogin(){document.getElementById("loginPanel").style.display="flex";document.getElementById("adminPassword").value="";document.getElementById("loginError").textContent="";setTimeout(()=>document.getElementById("adminPassword").focus(),50)}
+function showLogin(){document.getElementById("loginPanel").style.display="flex";document.getElementById("adminEmail").value="";document.getElementById("adminPassword").value="";document.getElementById("loginError").textContent="";setTimeout(()=>document.getElementById("adminEmail").focus(),50)}
 function hideLogin(){document.getElementById("loginPanel").style.display="none"}
-function loginAdmin(){const value=document.getElementById("adminPassword").value;if(value!==ADMIN_PASSWORD){document.getElementById("loginError").textContent="비밀번호가 올바르지 않습니다.";return}adminLoggedIn=true;hideLogin();document.getElementById("adminToggle").style.display="none";openAdmin()}
-function logoutAdmin(){adminLoggedIn=false;closeAdmin();document.getElementById("adminToggle").style.display="block"}
-function openAdmin(){if(!adminLoggedIn){showLogin();return}document.getElementById("adminPanel").style.display="block";document.getElementById("editHeroTitle").value=data.title.replaceAll("<br>","\n");document.getElementById("editHeroCopy").value=data.copy.replaceAll("<br>","\n");document.getElementById("editAbout").value=data.about;renderAdminProducts()}
-function closeAdmin(){document.getElementById("adminPanel").style.display="none"}
-function saveAll(){
- data.title=document.getElementById("editHeroTitle").value.trim().replaceAll("\n","<br>");
- data.copy=document.getElementById("editHeroCopy").value.trim();
- data.about=document.getElementById("editAbout").value.trim();
- if(persist()){render();alert("저장했어요. 이 브라우저에 변경사항이 보관됩니다.")}
+async function loginAdmin(){
+ const email=document.getElementById("adminEmail").value.trim(),password=document.getElementById("adminPassword").value;
+ const errorBox=document.getElementById("loginError");errorBox.textContent="로그인 중...";
+ const {data:authData,error}=await sb.auth.signInWithPassword({email,password});
+ if(error){errorBox.textContent="로그인 실패: 이메일 또는 비밀번호를 확인해주세요.";return;}
+ if(authData.user?.id!==ADMIN_UID){await sb.auth.signOut();errorBox.textContent="관리자 권한이 없는 계정입니다.";return;}
+ adminLoggedIn=true;hideLogin();document.getElementById("adminToggle").style.display="none";
+ try{await loadCloudData({migrateIfEmpty:true});openAdmin();}
+ catch(err){errorBox.textContent="데이터를 불러오지 못했습니다: "+(err.message||err);await sb.auth.signOut();adminLoggedIn=false;document.getElementById("adminToggle").style.display="block";}
 }
-function persist(){
- try{localStorage.setItem("diceStoreData",JSON.stringify(data));return true}
- catch(err){
-  if(err && (err.name==="QuotaExceededError" || err.name==="NS_ERROR_DOM_QUOTA_REACHED")){
-   alert("브라우저 저장 공간이 부족합니다. 이미지 용량을 줄이거나 기존 상품 이미지를 정리한 뒤 다시 시도해주세요.");
-  }else{alert("저장 중 오류가 발생했습니다: "+(err?.message||err));}
-  return false;
+async function logoutAdmin(){await sb.auth.signOut();adminLoggedIn=false;closeAdmin();document.getElementById("adminToggle").style.display="block";}
+function openAdmin(){if(!adminLoggedIn){showLogin();return;}document.getElementById("adminPanel").style.display="block";document.getElementById("editHeroTitle").value=String(data.title||"").replaceAll("<br>","\n");document.getElementById("editHeroCopy").value=String(data.copy||"").replaceAll("<br>","\n").replaceAll("\\n","\n");document.getElementById("editAbout").value=data.about||"";renderAdminProducts();}
+function closeAdmin(){document.getElementById("adminPanel").style.display="none";}
+function assertAdmin(){if(!adminLoggedIn)throw new Error("관리자 로그인이 필요합니다.");}
+function safeFileName(name){return String(name||"image").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"-").slice(-80)||"image";}
+async function uploadBlob(blob,originalName,folder){
+ assertAdmin();
+ const ext=(blob.type||"").includes("png")?"png":(blob.type||"").includes("webp")?"webp":"jpg";
+ const path=`${ADMIN_UID}/${folder}/${Date.now()}-${crypto.randomUUID()}-${safeFileName(originalName||`image.${ext}`)}`;
+ const {data:uploaded,error}=await sb.storage.from(STORAGE_BUCKET).upload(path,blob,{contentType:blob.type||"image/jpeg",upsert:false,cacheControl:"31536000"});
+ if(error)throw error;
+ const {data:publicData}=sb.storage.from(STORAGE_BUCKET).getPublicUrl(uploaded.path);
+ return publicData.publicUrl;
+}
+async function uploadDataUrlIfNeeded(src,folder){
+ if(!src)return "";
+ if(/^https?:\/\//i.test(src))return src;
+ if(src.startsWith("data:")){
+  const blob=await (await fetch(src)).blob();
+  return uploadBlob(blob,"migrated-image",folder);
  }
+ // Site assets are stored at the repository root in this GitHub Pages project.
+ return src.replace(/^assets\//,"/");
 }
-// Resize uploaded images before storing them as data URLs. PNG transparency is preserved.
+async function migrateImages(images,folder){
+ const out=[];
+ for(let i=0;i<(images||[]).length;i++) out.push(await uploadDataUrlIfNeeded(images[i],`${folder}/${i}`));
+ return out;
+}
 async function compressImageFile(file,maxSide=1400){
- if(!file || !file.type?.startsWith("image/")) throw new Error("이미지 파일을 선택해주세요.");
+ if(!file||!file.type?.startsWith("image/"))throw new Error("이미지 파일을 선택해주세요.");
  let bitmap=null,canvas=null;
  try{
-  if("createImageBitmap" in window){
-   try{bitmap=await createImageBitmap(file)}catch(_e){}
-  }
+  if("createImageBitmap" in window){try{bitmap=await createImageBitmap(file)}catch(_e){}}
   let width,height,draw;
-  if(bitmap){width=bitmap.width;height=bitmap.height;draw=ctx=>ctx.drawImage(bitmap,0,0,width,height)}
+  if(bitmap){width=bitmap.width;height=bitmap.height;draw=ctx=>ctx.drawImage(bitmap,0,0,width,height);}
   else{
-   const source=await new Promise((resolve,reject)=>{
-    const url=URL.createObjectURL(file),img=new Image();
-    img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};
-    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("이미지 파일을 해석할 수 없습니다."))};
-    img.src=url;
-   });
+   const source=await new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("이미지 파일을 해석할 수 없습니다."))};img.src=url;});
    width=source.naturalWidth;height=source.naturalHeight;draw=ctx=>ctx.drawImage(source,0,0,width,height);
   }
-  if(!width||!height) throw new Error("이미지 크기를 확인할 수 없습니다.");
-  const scale=Math.min(1,maxSide/Math.max(width,height));
-  canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
-  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("이미지 변환 기능을 사용할 수 없습니다.");
-  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";draw(ctx);
-  const outputType=(file.type==="image/png" || file.type==="image/webp")?"image/webp":"image/jpeg";
-  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("이미지 압축에 실패했습니다.")),outputType,0.82));
-  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("압축된 이미지를 읽지 못했습니다."));reader.readAsDataURL(blob)});
- }finally{if(bitmap)bitmap.close();if(canvas){canvas.width=1;canvas.height=1}}
+  if(!width||!height)throw new Error("이미지 크기를 확인할 수 없습니다.");
+  const scale=Math.min(1,maxSide/Math.max(width,height));canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("이미지 변환 기능을 사용할 수 없습니다.");ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";draw(ctx);
+  const type=file.type==="image/png"?"image/png":"image/jpeg";
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("이미지 압축에 실패했습니다.")),type,type==="image/png"?undefined:0.84));
+  return blob;
+ }finally{if(bitmap)bitmap.close();if(canvas){canvas.width=1;canvas.height=1;}}
 }
-async function fileAsData(file,cb,input){
- if(!file)return;
- try{const value=await compressImageFile(file,1400);cb(value);if(persist())render();}
- catch(err){alert(err?.message||"이미지를 처리하지 못했습니다. 다른 이미지로 다시 시도해주세요.");}
- finally{if(input)input.value=""}
-}
-function uploadLogo(e){fileAsData(e.target.files[0],v=>data.logo=v,e.target)}
-function uploadHero(e){fileAsData(e.target.files[0],v=>data.hero=v,e.target)}
-async function readImageFiles(files){
- const chosen=Array.from(files||[]).slice(0,2);
- return Promise.all(chosen.map(file=>compressImageFile(file,1400)));
+async function fileUpload(file,folder){const blob=await compressImageFile(file,1400);return uploadBlob(blob,file.name,folder);}
+async function uploadLogo(e){try{data.logo=await fileUpload(e.target.files[0],"branding/logo");brandUploadStatus.logo=data.logo;alert("로고 업로드 완료. SAVE CHANGES를 눌러 전체 방문자에게 반영하세요.");}catch(err){alert("로고 업로드 실패: "+(err.message||err));}finally{e.target.value="";}}
+async function uploadHero(e){try{data.hero=await fileUpload(e.target.files[0],"branding/hero");brandUploadStatus.hero=data.hero;alert("메인 이미지 업로드 완료. SAVE CHANGES를 눌러 전체 방문자에게 반영하세요.");}catch(err){alert("메인 이미지 업로드 실패: "+(err.message||err));}finally{e.target.value="";}}
+async function saveAll(){
+ try{
+  assertAdmin();data.title=document.getElementById("editHeroTitle").value.trim().replaceAll("\n","<br>");data.copy=document.getElementById("editHeroCopy").value.trim();data.about=document.getElementById("editAbout").value.trim();
+  const row={id:"main",logo_url:data.logo,hero_url:data.hero,hero_title:data.title,hero_copy:data.copy,about_text:data.about,updated_at:new Date().toISOString()};
+  const {error}=await sb.from("store_settings").upsert(row,{onConflict:"id"});if(error)throw error;
+  saveBrandCache();render();alert("저장 완료! 모든 기기에 반영됩니다.");
+ }catch(err){alert("저장 실패: "+(err.message||err)+"\nstore_settings 테이블 설정이 적용됐는지 확인해주세요.");}
 }
 async function addProduct(){
- const name=document.getElementById("newName").value.trim(),price=document.getElementById("newPrice").value;
- const frontFiles=document.getElementById("newFrontImages").files,backFiles=document.getElementById("newBackImages").files;
- if(!name||!price||!frontFiles.length){alert("상품명, 가격, 앞면 이미지를 최소 1장 입력해주세요.");return}
- if(frontFiles.length>2||backFiles.length>2){alert("앞면과 뒷면 이미지는 각각 최대 2장까지 등록할 수 있어요.");return}
  try{
-  const frontImages=await readImageFiles(frontFiles),backImages=await readImageFiles(backFiles);
-  data.products.push({name,price:Number(price),image:frontImages[0],frontImages,backImages});
-  if(!persist()){data.products.pop();return}render();
-  document.getElementById("newName").value="";document.getElementById("newPrice").value="";
-  document.getElementById("newFrontImages").value="";document.getElementById("newBackImages").value="";
- }catch(e){alert(e?.message||"이미지를 처리하지 못했습니다. 파일 형식이나 크기를 확인해주세요.")}
+  assertAdmin();const name=document.getElementById("newName").value.trim(),price=Number(document.getElementById("newPrice").value);
+  const frontFiles=document.getElementById("newFrontImages").files,backFiles=document.getElementById("newBackImages").files;
+  if(!name||!Number.isFinite(price)||price<0||!frontFiles.length){alert("상품명, 가격, 앞면 이미지를 최소 1장 입력해주세요.");return;}
+  if(frontFiles.length>2||backFiles.length>2){alert("앞면과 뒷면 이미지는 각각 최대 2장까지 등록할 수 있어요.");return;}
+  const frontImages=[];for(let i=0;i<frontFiles.length;i++)frontImages.push(await fileUpload(frontFiles[i],`products/front`));
+  const backImages=[];for(let i=0;i<backFiles.length;i++)backImages.push(await fileUpload(backFiles[i],`products/back`));
+  const {data:inserted,error}=await sb.from("products").insert({name,price,description:"",front_images:frontImages,back_images:backImages,sort_order:data.products.length}).select("id,name,price,description,front_images,back_images,sort_order,created_at").single();
+  if(error)throw error;data.products.push(toProduct(inserted));render();
+  document.getElementById("newName").value="";document.getElementById("newPrice").value="";document.getElementById("newFrontImages").value="";document.getElementById("newBackImages").value="";
+  alert("상품이 등록됐어요. 모든 기기에 반영됩니다.");
+ }catch(err){alert("상품 등록 실패: "+(err.message||err)+"\nStorage 및 products 관리자 정책을 확인해주세요.");}
 }
-function showProductView(index,side,imageIndex=0){
- const p=data.products[index];const images=side==="back"?(p.backImages||[]):(p.frontImages||[p.image]);
- if(!images.length)return;
- document.getElementById("productImage"+index).src=images[imageIndex]||images[0];
- const front=document.getElementById("frontBtn"+index),back=document.getElementById("backBtn"+index);
- if(front)front.classList.toggle("active",side==="front");if(back)back.classList.toggle("active",side==="back");
-}
+function showProductView(index,side,imageIndex=0){const p=data.products[index];const images=side==="back"?(p.backImages||[]):(p.frontImages||[p.image]);if(!images.length)return;document.getElementById("productImage"+index).src=images[imageIndex]||images[0];const front=document.getElementById("frontBtn"+index),back=document.getElementById("backBtn"+index);if(front)front.classList.toggle("active",side==="front");if(back)back.classList.toggle("active",side==="back");}
 function renderAdminProducts(){
  const el=document.getElementById("adminProducts");if(!el)return;
- el.innerHTML=data.products.map((p,i)=>{const fronts=p.frontImages||[p.image];const backs=p.backImages||[];return `<div class="admin-product"><div><img src="${fronts[0]||p.image}" alt="앞면"></div><div><strong>${esc(p.name)}</strong><br><span>₩${Number(p.price).toLocaleString("ko-KR")}</span><div class="admin-image-previews">${fronts.map(src=>`<img src="${src}" title="앞면">`).join("")}${backs.map(src=>`<img src="${src}" title="뒷면">`).join("")}</div><span class="hint">앞면 ${fronts.length}장 · 뒷면 ${backs.length}장</span></div><div><button class="admin-btn light" onclick="editProduct(${i})">EDIT</button> <button class="admin-btn light" onclick="deleteProduct(${i})">DELETE</button></div></div>`}).join("")||"<p class='hint'>등록된 상품이 없습니다.</p>"
+ el.innerHTML=(data.products||[]).map((p,i)=>{const fronts=p.frontImages||[p.image].filter(Boolean),backs=p.backImages||[];return `<div class="admin-product"><div><img src="${esc(fronts[0]||p.image||"")}" alt="앞면"></div><div><strong>${esc(p.name)}</strong><br><span>₩${Number(p.price).toLocaleString("ko-KR")}</span><div class="admin-image-previews">${fronts.map(src=>`<img src="${esc(src)}" title="앞면">`).join("")}${backs.map(src=>`<img src="${esc(src)}" title="뒷면">`).join("")}</div><span class="hint">앞면 ${fronts.length}장 · 뒷면 ${backs.length}장</span></div><div><button class="admin-btn light" onclick="editProduct(${i})">EDIT</button> <button class="admin-btn light" onclick="deleteProduct(${i})">DELETE</button></div></div>`}).join("")||"<p class='hint'>등록된 상품이 없습니다.</p>";
 }
-function editProduct(i){
- const p=data.products[i],name=prompt("상품명",p.name);if(name===null)return;
- const price=prompt("가격 (숫자만)",p.price);if(price===null)return;
- p.name=name;p.price=Number(price)||0;persist();render()
+async function editProduct(i){try{assertAdmin();const p=data.products[i],name=prompt("상품명",p.name);if(name===null)return;const price=prompt("가격 (숫자만)",p.price);if(price===null)return;const {error}=await sb.from("products").update({name:name.trim(),price:Number(price)||0}).eq("id",p.id);if(error)throw error;p.name=name.trim();p.price=Number(price)||0;render();}catch(err){alert("상품 수정 실패: "+(err.message||err));}}
+async function deleteProduct(i){if(!confirm("이 상품을 삭제할까요?"))return;try{assertAdmin();const p=data.products[i];const {error}=await sb.from("products").delete().eq("id",p.id);if(error)throw error;data.products.splice(i,1);render();}catch(err){alert("상품 삭제 실패: "+(err.message||err));}}
+function exportData(){const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="dice-store-backup.json";a.click();URL.revokeObjectURL(a.href);}
+async function importData(e){const f=e.target.files[0];if(!f)return;try{assertAdmin();const parsed=JSON.parse(await f.text());const rows=[];for(let i=0;i<(parsed.products||[]).length;i++){const p=parsed.products[i],front=await migrateImages(p.frontImages||[p.image].filter(Boolean),`import/front/${i}`),back=await migrateImages(p.backImages||[],`import/back/${i}`);rows.push({name:p.name,price:Number(p.price)||0,description:p.description||"",front_images:front,back_images:back,sort_order:data.products.length+i});}if(rows.length){const {error}=await sb.from("products").insert(rows);if(error)throw error;}data.logo=parsed.logo||data.logo;data.hero=parsed.hero||data.hero;data.title=parsed.title||data.title;data.copy=parsed.copy||data.copy;data.about=parsed.about||data.about;const {error:settingsError}=await sb.from("store_settings").upsert({id:"main",logo_url:data.logo,hero_url:data.hero,hero_title:data.title,hero_copy:data.copy,about_text:data.about},{onConflict:"id"});if(settingsError)throw settingsError;await loadCloudData();alert("백업을 공용 스토어에 불러왔어요.");}catch(err){alert("백업 가져오기 실패: "+(err.message||err));}finally{e.target.value="";}}
+
+async function initStore(){
+ try{
+  const {data:sessionData}=await sb.auth.getSession();
+  const user=sessionData?.session?.user;
+  if(user?.id===ADMIN_UID){adminLoggedIn=true;document.getElementById("adminToggle").style.display="none";}
+  else if(user){await sb.auth.signOut();}
+  await loadCloudData({migrateIfEmpty:false});
+ }catch(err){console.error(err);data=structuredClone(defaultData);render();}
 }
-function deleteProduct(i){if(confirm("이 상품을 삭제할까요?")){data.products.splice(i,1);persist();render()}}
-function exportData(){
- const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="dice-store-backup.json";a.click();URL.revokeObjectURL(a.href)
-}
-function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{data=JSON.parse(r.result);data.products=(data.products||[]).map(p=>({...p,frontImages:p.frontImages||[p.image].filter(Boolean),backImages:p.backImages||[]}));persist();render();alert("백업을 불러왔어요.")}catch(err){alert("올바른 백업 파일이 아닙니다.")}};r.readAsText(f)}
-render();
+sb.auth.onAuthStateChange((_event,session)=>{
+ const user=session?.user;
+ if(user && user.id!==ADMIN_UID){sb.auth.signOut();adminLoggedIn=false;document.getElementById("adminToggle").style.display="block";}
+});
+initStore();
 </script>
 </body>
 </html>
