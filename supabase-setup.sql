@@ -9,6 +9,7 @@ insert into public.admin_users (user_id)
 values ('83eefbf7-d6a5-4eb2-ac41-3a2282249c31')
 on conflict (user_id) do nothing;
 alter table public.admin_users enable row level security;
+grant select on public.admin_users to authenticated;
 drop policy if exists "Admins can read own admin record" on public.admin_users;
 create policy "Admins can read own admin record" on public.admin_users
   for select to authenticated using (user_id = auth.uid());
@@ -67,6 +68,9 @@ create policy "DICE admin can update store settings" on public.store_settings
 
 -- Bucket product-images must exist and be public for getPublicUrl() to work.
 -- Public can view images; only the configured admin can upload/update/delete.
+drop policy if exists "Public can view product image 16wiy3a_0" on storage.objects;
+drop policy if exists "Public can view product image" on storage.objects;
+drop policy if exists "Admin can upload product images 16wiy3a_0" on storage.objects;
 drop policy if exists "Public can view product images" on storage.objects;
 create policy "Public can view product images" on storage.objects
   for select to anon, authenticated using (bucket_id = 'product-images');
