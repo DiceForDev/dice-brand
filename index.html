@@ -178,13 +178,27 @@ async function loadCloudData({migrateIfEmpty=false}={}){
  }
  data.products=rows.map(toProduct);
  const cached=cachedData();
- if(cached){data.logo=cached.logo||data.logo;data.hero=cached.hero||data.hero;data.title=cached.title||data.title;data.copy=cached.copy||data.copy;data.about=cached.about||data.about;}
+ // Use this browser's old editor data only during the one-time admin migration.
+ if(migrateIfEmpty && cached){
+  data.logo=cached.logo||data.logo;data.hero=cached.hero||data.hero;
+  data.title=cached.title||data.title;data.copy=cached.copy||data.copy;data.about=cached.about||data.about;
+ }
  if(settingsResult.error){
   if(settingsResult.error.code!=="42P01" && !String(settingsResult.error.message||"").toLowerCase().includes("store_settings")) throw settingsResult.error;
  }else if(settingsResult.data){
   const st=settingsResult.data;
   data.logo=st.logo_url||data.logo;data.hero=st.hero_url||data.hero;
   data.title=st.hero_title||data.title;data.copy=st.hero_copy||data.copy;data.about=st.about_text||data.about;
+ }else if(migrateIfEmpty){
+  // Preserve the previous browser's branding in shared Storage/Database as part of first admin login.
+  const logoUrl=await uploadDataUrlIfNeeded(data.logo,"branding/logo");
+  const heroUrl=await uploadDataUrlIfNeeded(data.hero,"branding/hero");
+  const {error}=await sb.from("store_settings").upsert({
+   id:"main",logo_url:logoUrl,hero_url:heroUrl,hero_title:data.title,
+   hero_copy:data.copy,about_text:data.about,updated_at:new Date().toISOString()
+  },{onConflict:"id"});
+  if(error)throw error;
+  data.logo=logoUrl;data.hero=heroUrl;
  }
  render();
 }
@@ -211,7 +225,7 @@ async function loginAdmin(){
  if(authData.user?.id!==ADMIN_UID){await sb.auth.signOut();errorBox.textContent="관리자 권한이 없는 계정입니다.";return;}
  adminLoggedIn=true;hideLogin();document.getElementById("adminToggle").style.display="none";
  try{await loadCloudData({migrateIfEmpty:true});openAdmin();}
- catch(err){errorBox.textContent="데이터를 불러오지 못했습니다: "+(err.message||err);await sb.auth.signOut();adminLoggedIn=false;document.getElementById("adminToggle").style.display="block";}
+ catch(err){await sb.auth.signOut();adminLoggedIn=false;document.getElementById("adminToggle").style.display="block";showLogin();errorBox.textContent="데이터를 불러오지 못했습니다: "+(err.message||err);}
 }
 async function logoutAdmin(){await sb.auth.signOut();adminLoggedIn=false;closeAdmin();document.getElementById("adminToggle").style.display="block";}
 function openAdmin(){if(!adminLoggedIn){showLogin();return;}document.getElementById("adminPanel").style.display="block";document.getElementById("editHeroTitle").value=String(data.title||"").replaceAll("<br>","\n");document.getElementById("editHeroCopy").value=String(data.copy||"").replaceAll("<br>","\n").replaceAll("\\n","\n");document.getElementById("editAbout").value=data.about||"";renderAdminProducts();}
@@ -302,7 +316,7 @@ async function initStore(){
   const user=sessionData?.session?.user;
   if(user?.id===ADMIN_UID){adminLoggedIn=true;document.getElementById("adminToggle").style.display="none";}
   else if(user){await sb.auth.signOut();}
-  await loadCloudData({migrateIfEmpty:false});
+  await loadCloudData({migrateIfEmpty:user?.id===ADMIN_UID});
  }catch(err){console.error(err);data=structuredClone(defaultData);render();}
 }
 sb.auth.onAuthStateChange((_event,session)=>{
